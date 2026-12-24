@@ -151,3 +151,119 @@ The full step-by-step report with 73 explained screenshots is in this repository
 ## Author
 
 **Sher Abdullah** | Blue Team SOC Intern | ITSimplera Solutions
+
+
+
+# Malware Incident Response Lab (EICAR) - SOC Internship Week 03
+
+**Intern:** Sher Abdullah (ITCSB-B02-1158), Blue Team SOC Intern
+**Program:** ITSimplera Institute, SOC Internship Program, Batch 02
+**Task issued:** 19 December 2026 | **Deadline:** 26 December 2026
+
+> **Safety notice:** all testing was done in an isolated virtual lab using only the harmless **EICAR** antivirus test file. No real malware was downloaded, executed or handled, and nothing was tested on personal or production systems.
+
+## Overview
+
+This project builds an isolated blue-team lab and shows how a malware test event is detected, analysed and handled across several security layers. The incident was then handled with the six phases of **NIST SP 800-61 Rev. 2**.
+
+| Layer | Tool | Role |
+|---|---|---|
+| Network | pfSense 2.7.2 CE with Snort 2.9.20 (IDS, later IPS) | Gateway, traffic inspection, blocking |
+| SIEM | Wazuh 4.14.11 (all-in-one OVA) | Alerts, FIM events, custom rules, MITRE tagging |
+| Endpoint | Ubuntu 26.04.1 LTS with Wazuh agent, FIM and ClamAV 1.5.5 | Test host |
+
+## Lab architecture
+
+All machines run in Oracle VM VirtualBox. Ubuntu and Wazuh share the internal network "Lan segment" (10.0.0.0/24) behind pfSense.
+
+| Machine | Address | Role |
+|---|---|---|
+| pfSense | WAN 10.0.2.15 (NAT), LAN 10.0.0.1 | Gateway, DHCP, Snort |
+| Wazuh server | 10.0.0.101 | Manager, Indexer, Dashboard |
+| Ubuntu client | 10.0.0.100 | Agent, FIM, ClamAV, EICAR test |
+
+## What was done
+
+1. **Lab setup:** pfSense gateway, Snort installed with GPLv2 Community, ET Open, Feodo Tracker and OpenAppID rules, IDS on the LAN interface.
+2. **Wazuh:** all-in-one server, agent on Ubuntu, File Integrity Monitoring (real time) on `~/malware-samples` and `/tmp`.
+3. **ClamAV integration:** scan log read by the Wazuh agent, custom rules 100010 and 100011 (level 12).
+4. **EICAR test:** three official test files downloaded, hashed (MD5 and SHA-256) and scanned.
+5. **Network detection:** custom Snort rules 9000001 (DNS lookup) and 9000002 (HTTP request), added because the HTTPS download is invisible to stock rules.
+6. **Analysis:** evidence collection, detection timeline, IOCs, IOAs and MITRE ATT&CK mapping (T1105, T1071.001, T1059.004, T1204.002, T1070.004).
+7. **Incident response (NIST SP 800-61 Rev. 2):** preparation, detection and analysis, containment (Snort IPS block and host isolation), eradication, recovery and post-incident review.
+
+## Key results
+
+- Wazuh FIM recorded each file creation in real time.
+- ClamAV and Wazuh rule 100011 detected `Eicar-Test-Signature` about **15 min 52 s** after the first file arrived, because the scan was run by hand.
+- Snort custom rules caught the DNS lookup and the HTTP request. Stock rules saw nothing in the HTTPS transfer.
+- Snort IPS blocked the download server (89.238.73.97) while the client kept normal internet access.
+- Host isolation lasted about 46 minutes, and the Wazuh agent resumed reporting after reconnection.
+- Wazuh does not inherit the MITRE tag from a parent rule, so the tag was added to rule 100011 itself.
+
+## Repository contents
+
+```
+.
+├── README.md
+├── report/
+│   ├── Week 03 Malware Incident Response Report.pdf
+│   └── Week 03 Malware Incident Response Report.docx
+├── configs/
+│   ├── ossec.conf.snippet.xml     # FIM directories and ClamAV localfile entry
+│   ├── local_rules.xml            # Wazuh custom rules 100010 and 100011
+│   └── custom.rules               # Snort custom rules 9000001 and 9000002
+├── evidence/
+│   ├── clamscan.log
+│   ├── hashes_md5.txt
+│   ├── hashes_sha256.txt
+│   ├── file_listing.txt
+│   ├── collected_at_utc.txt
+│   └── snort_logs_2026-12-23-09-14-32_em1.tar.gz
+└── screenshots/                   # optional, all figures are also in the report
+```
+
+## Indicators (summary)
+
+| Type | Value |
+|---|---|
+| SHA-256 (eicar.com, eicar.com.txt) | `275a021bbfb6489e54d471899f7db9d1663fc695ec2fe2a2c4538aabf651fd0f` |
+| MD5 (eicar.com, eicar.com.txt) | `44d88612fea8a8f36de82e1278abb02f` |
+| SHA-256 (eicar_com.zip) | `2546dcffc5ad854d4ddc64fbf056871cd5a00f2471cb7a5bfd4ac23b6e9eedad` |
+| MD5 (eicar_com.zip) | `6ce6f415d8475545be5ba114f208b0ff` |
+| Domain and IP | secure.eicar.org, 89.238.73.97 |
+
+These are public values for a harmless test file.
+
+## Reproduce the test
+
+Only do this in an isolated lab.
+
+1. Build the three VMs and the network above.
+2. Install Snort on pfSense, the Wazuh server, and the Wazuh agent and ClamAV on Ubuntu.
+3. Apply the files in `configs/` (agent `ossec.conf` additions, `local_rules.xml` on the Wazuh server, `custom.rules` in Snort), then restart the services.
+4. Download the EICAR files into the monitored folder, run `sudo clamscan -r --infected -l /var/log/clamav/clamscan.log <folder>` and review the alerts in Wazuh and Snort.
+
+The full step-by-step guide, with screenshots and the command reference, is in the report.
+
+## Recommendations (from the report)
+
+- Enable real-time scanning (clamd) and scheduled scans.
+- Add DNS and domain blocking and threat-intelligence feeds, and consider TLS inspection.
+- Add MITRE tags to every custom rule.
+- Add command auditing (auditd or Wazuh command monitoring).
+- Use Wazuh active response, and shorten the agent disconnection timeout.
+- Store evidence outside the affected host.
+
+## References
+
+- NIST SP 800-61 Rev. 2, Computer Security Incident Handling Guide
+- MITRE ATT&CK (attack.mitre.org)
+- Wazuh documentation (documentation.wazuh.com)
+- Snort and pfSense documentation (docs.netgate.com)
+- ClamAV documentation (docs.clamav.net)
+- EICAR test file (eicar.org)
+
+## License and use
+
+Educational work for the ITSimplera SOC Internship Program. Use only in isolated lab environments.
