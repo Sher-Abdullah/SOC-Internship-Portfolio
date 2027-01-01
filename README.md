@@ -266,4 +266,103 @@ The full step-by-step guide, with screenshots and the command reference, is in t
 
 ## License and use
 
+
+
+# Week 04: Advanced Malware Analysis & Incident Response
+
+**Case study:** RemcosRAT (Remote Access Trojan)
+**Program:** SOC Internship, ITSimplera Institute
+**Author:** Sher Abdullah, Blue Team SOC Intern
+
+> **Safety note:** No live malware was downloaded, executed or handled. Remcos behavior was studied from public sources. Hands-on static analysis used a verified, benign copy of PuTTY.
+
+## Objectives
+
+- Build an isolated malware-analysis lab with snapshot rollback
+- Practice static and behavioral analysis tools safely
+- Study RemcosRAT behavior from a public sandbox report
+- Map the behavior to MITRE ATT&CK
+- Prepare IOCs/IOAs, an incident response plan and security controls
+
+## Lab Architecture
+
+| Component | Role | Settings |
+|---|---|---|
+| Oracle VirtualBox | Virtualization | Host with 16 GB RAM |
+| Windows 10 VM | Windows behavior analysis | 4 GB RAM, 2 CPUs, 50 GB disk |
+| REMnux VM | Linux static analysis | 3 GB RAM, 2 CPUs |
+| Internal network `malware-lab` | Isolation | No internet, no host access, no shared folders |
+| Snapshots | Rollback | `Clean-Isolated` on both VMs |
+
+## Tools
+
+| Tool | Use in this task |
+|---|---|
+| ExifTool | File metadata of `putty.exe` |
+| PEcheck | PE structure, hashes and entropy |
+| Ghidra | Imports, strings and entry point |
+| Process Explorer | Process path and parent |
+| Process Monitor | File activity of Notepad |
+| Regshot | Detection of a harmless test Run key |
+| Netstat | Ports and connections |
+| Volatility 3 | Help screen reviewed only (no memory image analyzed) |
+| ANY.RUN | Public report read only |
+
+## Static Analysis Results (benign `putty.exe`)
+
+| Item | Result |
+|---|---|
+| Architecture | 64-bit PE32+, AMD64, Windows GUI |
+| Linker version | 14.0 |
+| Entropy | Overall 6.93, `.text` 6.45, `.rsrc` 7.83 |
+| Imports | File, pipe, mutex and registry functions |
+| Verdict | Hash matches the official PuTTY checksum; no clear sign of malicious behavior in what was checked |
+
+## RemcosRAT Findings (from public sources)
+
+- Drops an executable and starts from another location
+- Changes autorun registry values for persistence
+- Writes keylogger-like log files
+- Makes DuckDNS queries and triggers Remcos TLS (JA3) alerts
+
+## MITRE ATT&CK Mapping
+
+| Tactic | Technique | Basis |
+|---|---|---|
+| Execution | T1204.002 Malicious File | Sandbox report |
+| Execution | T1059.001 PowerShell | Separate campaign (Trellix) |
+| Persistence | T1547.001 Registry Run Keys | Sandbox report, MITRE |
+| Defense Evasion | T1055 Process Injection | MITRE |
+| Discovery | T1082 System Information Discovery | Sandbox report, MITRE |
+| Discovery | T1012 Query Registry | Sandbox report, MITRE |
+| Collection | T1056.001 Keylogging | Sandbox report, MITRE |
+| Collection | T1113 Screen Capture | MITRE |
+| Command and Control | T1568 Dynamic Resolution | Sandbox report, MITRE |
+| Command and Control | T1573.002 Encrypted Channel | Sandbox report, MITRE |
+| Command and Control | T1571 Non-Standard Port | Sandbox report |
+
+## Incident Response
+
+The plan covers six phases: Preparation, Detection and Analysis, Containment, Eradication, Recovery and Post-Incident Activity.
+
+## Recommended Controls
+
+EDR, application control, SIEM alerts, file-integrity monitoring, email sandboxing, outbound-traffic monitoring, patching and macro restrictions, user awareness and MFA. These are recommendations and were not deployed in this lab.
+
+## Report
+
+The full report with screenshots is in [`Week4_Report_Sher_Abdullah.pdf`](Week4_Report_Sher_Abdullah.pdf).
+
+## Limitations
+
+- The case findings mentioned in the task brief were not supplied.
+- No live Remcos sample was analyzed, so behavior findings rely on public sources.
+
+## References
+
+- [ANY.RUN report](https://any.run/report/ea8020c029ee419c056c1b3c078441c9e5389ec02ec28dbac371d728c1508768/138b2457-9a1e-4c93-bce5-5f614c79f832)
+- [MITRE ATT&CK: Remcos (S0332)](https://attack.mitre.org/software/S0332/)
+- [Trellix research on fileless Remcos](https://www.trellix.com/content/mainsite/en-us/blogs/research/unmasking-the-hidden-threat-inside-a-sophisticated-excel-based-attack-delivering-fileless-remcos-rat.html)
+- [NIST SP 800-61 Rev. 3](https://csrc.nist.gov/pubs/sp/800/61/r3/final)
+
 Educational work for the ITSimplera SOC Internship Program. Use only in isolated lab environments.
